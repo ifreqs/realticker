@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RealTicker: find the verified Solana token</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f3;color:#17211b;font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:56px 20px}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.1;margin:0 0 10px;text-wrap:balance}
+h2{font-size:19px;margin:36px 0 8px}
+p{margin:0 0 14px;color:#4c5a51}
+form{display:flex;gap:8px;margin:24px 0}
+input{flex:1;min-width:0;font:inherit;font-size:18px;padding:14px;border:1.5px solid #9aa89f;border-radius:6px;background:#fff;color:inherit}
+button{font:inherit;cursor:pointer;border-radius:6px}
+form button{font-weight:650;padding:0 22px;border:0;background:#17211b;color:#fff}
+form button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid #2f7d55;outline-offset:2px}
+.card{background:#fff;border-radius:8px;padding:22px;border:1.5px solid #d3dad5}
+.card.verified{border-color:#2f7d55}
+.status{font-weight:650}
+.verified .status,.s-verified{color:#1f6b45}
+.partly .status,.s-partly{color:#87600a}
+.not .status,.s-not{color:#a83a2c}
+.name{font-size:26px;font-weight:700;margin:2px 0 6px;overflow-wrap:anywhere}
+.addr{font-family:ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere;margin-right:8px}
+.copy{border:1px solid #9aa89f;background:none;padding:2px 10px;font-size:14px;color:inherit}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:20px 0 0}
+dt{font-size:14px;color:#4c5a51}
+dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.w{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px 9px 0;border-bottom:1px solid #d3dad5;white-space:nowrap;font-size:15px}
+th{font-weight:500;color:#4c5a51}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+a{color:inherit;text-underline-offset:3px}
+.link{border:0;background:none;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px}
+footer{margin-top:44px;font-size:14px;color:#4c5a51}
+</style>
+</head>
+<body>
+<main>
+<h1>Which token is the real one?</h1>
+<p>Type a Solana ticker or paste a token address.</p>
+<form id="f"><input id="q" aria-label="Ticker or token address" placeholder="BONK" maxlength="60" autocomplete="off" spellcheck="false" required><button>Check</button></form>
+<div id="out" aria-live="polite"></div>
+<footer>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a>. Verification also uses Jupiter. Mint and freeze authority are read from Solana.<br>
+Verified means the token is listed on Coingecko and marked verified on Jupiter. It does not mean the token is safe. Not financial advice.</footer>
+</main>
+<script type="module">
+import { findToken, tokenReport, isAddress, clean, events } from './core.js';
+const $ = id => document.getElementById(id), out = $('out');
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const usd = n => n == null ? 'Unknown' : n >= 1 || n === 0 ? '$' + Intl.NumberFormat('en-US', { notation: n >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: 2 }).format(n) : '$' + n.toLocaleString('en-US', { maximumSignificantDigits: 4 });
+const count = n => n == null ? 'Unknown' : n.toLocaleString('en-US');
+const auth = v => v == null ? 'Unknown' : v ? 'Active' : 'Off';
+const cls = s => s === 'not verified' ? 'not' : s;
+const words = { verified: 'Verified', partly: 'Partly verified', 'not verified': 'Not verified' };
+const why = t => t.status === 'verified' ? 'Listed on Coingecko and verified on Jupiter'
+  : `${t.on_coingecko ? 'Listed' : 'Not listed'} on Coingecko, ${t.jupiter_verified == null ? 'Jupiter could not be reached' : t.jupiter_verified ? 'verified on Jupiter' : 'not verified on Jupiter'}`;
+const ext = (href, text) => el('a', { href, textContent: text, target: '_blank', rel: 'noopener' });
+const fact = (k, v) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, v));
+const table = (heads, rows) => el('div', { className: 'w' }, el('table', {}, el('tr', {}, ...heads.map(([h, c]) => el('th', { textContent: h, className: c || '' }))), ...rows));
+
+function report(r) {
+  const copy = el('button', { className: 'copy', type: 'button', textContent: 'Copy' });
+  copy.onclick = () => navigator.clipboard.writeText(r.address).then(() => { copy.textContent = 'Copied'; });
+  const nodes = [el('section', { className: 'card ' + cls(r.status) },
+    el('div', { className: 'status', textContent: words[r.status] }),
+    el('div', { className: 'name', textContent: `${r.name} (${r.symbol})` }),
+    el('p', { textContent: why(r) }),
+    el('span', { className: 'addr', textContent: r.address }), copy,
+    el('dl', {}, fact('Price', usd(r.price_usd)), fact('Liquidity', usd(r.liquidity_usd)), fact('24h volume', usd(r.volume24_usd)), fact('Market cap', usd(r.market_cap_usd)),
+      fact('Holders', count(r.holders)), fact('Held by top 10', r.top10_pct == null ? 'Unknown' : r.top10_pct.toFixed(1) + '%'), fact('Mint authority', auth(r.mint_authority_active)), fact('Freeze authority', auth(r.freeze_authority_active)),
+      r.website ? fact('Website', ext(r.website, new URL(r.website).hostname)) : null, r.x_handle ? fact('X', ext('https://x.com/' + r.x_handle, '@' + r.x_handle)) : null))];
+  nodes.push(el('h2', { textContent: 'Recent trades' }));
+  if (r.recent_trades?.length) nodes.push(table([['Time (UTC)'], ['Side'], ['Amount', 'n'], ['Transaction', 'n']], r.recent_trades.map(t => el('tr', {},
+    el('td', { textContent: t.time.slice(5, 16).replace('T', ' ') }), el('td', { textContent: t.side === 'buy' ? 'Buy' : 'Sell' }), el('td', { className: 'n', textContent: usd(t.usd) }),
+    el('td', { className: 'n' }, ext('https://solscan.io/tx/' + t.tx, t.tx.slice(0, 6) + '…'))))), el('p', { textContent: 'Trades of $10 and over in the top pool.' }));
+  else nodes.push(el('p', { textContent: r.recent_trades ? 'No trades of $10 or more in the last 24 hours.' : 'Trades could not be loaded.' }));
+  return nodes;
+}
+function others(title, list) {
+  if (!list.length) return [];
+  return [el('h2', { textContent: title }), table([['Token'], ['Address'], ['Status'], ['24h volume', 'n']], list.slice(0, 12).map(t => {
+    const b = el('button', { className: 'link', type: 'button', textContent: t.address.slice(0, 6) + '…' + t.address.slice(-4), title: t.address });
+    b.onclick = () => { $('q').value = t.address; go(t.address); };
+    return el('tr', {}, el('td', { textContent: t.symbol.slice(0, 16) }), el('td', {}, b), el('td', { className: 's-' + cls(t.status), textContent: words[t.status] }), el('td', { className: 'n', textContent: usd(t.volume24_usd) }));
+  }))];
+}
+events.onWait = ms => out.replaceChildren(el('p', { textContent: `The free data service is busy. Trying again in ${ms / 1000} seconds…` }));
+let run = 0;
+async function go(raw) {
+  const id = ++run, q = clean(raw), btn = document.querySelector('form button');
+  if (!q) return;
+  history.replaceState(null, '', '#' + encodeURIComponent(q));
+  btn.disabled = true; out.replaceChildren(el('p', { textContent: 'Checking…' }));
+  try {
+    let nodes;
+    if (isAddress(q)) nodes = report(await tokenReport(q));
+    else {
+      const f = await findToken(q);
+      nodes = [el('p', { textContent: f.note })];
+      if (f.best) nodes.push(...report(await tokenReport(f.best.address)));
+      nodes.push(...others('Other tokens with this name', f.best ? f.others : []), ...others('Tokens with this name', f.best ? [] : f.others));
+    }
+    if (id === run) out.replaceChildren(...nodes);
+  } catch (e) { if (id === run) out.replaceChildren(el('p', { textContent: e.message })); }
+  finally { if (id === run) btn.disabled = false; }
+}
+$('f').onsubmit = e => { e.preventDefault(); go($('q').value); };
+const start = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } })();
+if (start) { $('q').value = start; go(start); }
+</script>
+</body>
+</html>

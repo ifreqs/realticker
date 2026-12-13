@@ -1,0 +1,21 @@
+{
+  "name": "realticker",
+  "version": "0.1.0",
+  "description": "Type a Solana ticker or token address and see which token is verified. Website and MCP server. Data by Coingecko API.",
+  "type": "module",
+  "bin": {
+    "realticker": "server.js"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/core.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}
