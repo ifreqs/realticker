@@ -8,6 +8,16 @@ Anyone can create a token called BONK. RealTicker shows which one is listed on C
 
 Data by [Coingecko API](https://www.coingecko.com/en/api).
 
+## Screenshots
+
+Searching for BONK (Dec 13, 2026): one token is verified, five others use the same name.
+
+![Verified BONK result](screenshots/verified.png)
+
+One of the others, opened from the same list:
+
+![Unverified token with the same name](screenshots/copy.png)
+
 ## Website
 
 The `docs` folder is a static site for GitHub Pages. It has no backend and needs no key: each visitor's browser calls the public APIs directly.
@@ -29,6 +39,10 @@ claude mcp add realticker -- node /full/path/to/realticker/server.js
 | `token_report` | Price, liquidity, holders, mint/freeze authority and recent trades for one address |
 
 Optional environment variables: `COINGECKO_API_KEY` (uses the Pro API) and `SOLANA_RPC`.
+
+To run the website locally: `npx serve docs`, then open the address it prints.
+
+Built from scratch in December 2026 for the Long Tail hackathon.
 
 ## What "verified" means
 
