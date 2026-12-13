@@ -25,6 +25,13 @@ form button:disabled{opacity:.5;cursor:wait}
 .not .status,.s-not{color:#a83a2c}
 .name{font-size:26px;font-weight:700;margin:2px 0 6px;overflow-wrap:anywhere}
 .addr{font-family:ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere;margin-right:8px}
+.risk{margin-top:16px}
+.risk ul{list-style:none;margin:10px 0 0;padding:0}
+.risk li{display:flex;gap:12px;padding:9px 0;border-top:1px solid #d3dad5}
+.risk li b{flex:0 0 52px;font-weight:650}
+.risk p{margin:12px 0 0;font-size:14px}
+.r-high{color:#a83a2c}.r-some,.r-check{color:#87600a}.r-none,.r-unknown{color:#17211b}
+.rt{font-size:19px;font-weight:700}
 .copy{border:1px solid #9aa89f;background:none;padding:2px 10px;font-size:14px;color:inherit}
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:20px 0 0}
 dt{font-size:14px;color:#4c5a51}
@@ -74,6 +81,13 @@ function report(r) {
     el('dl', {}, fact('Price', usd(r.price_usd)), fact('Liquidity', usd(r.liquidity_usd)), fact('24h volume', usd(r.volume24_usd)), fact('Market cap', usd(r.market_cap_usd)),
       fact('Holders', count(r.holders)), fact('Held by top 10', r.top10_pct == null ? 'Unknown' : r.top10_pct.toFixed(1) + '%'), fact('Mint authority', auth(r.mint_authority_active)), fact('Freeze authority', auth(r.freeze_authority_active)),
       r.website ? fact('Website', ext(r.website, new URL(r.website).hostname)) : null, r.x_handle ? fact('X', ext('https://x.com/' + r.x_handle, '@' + r.x_handle)) : null))];
+  const k = r.risk, n = k.signs.length;
+  nodes.push(el('section', { className: 'card risk' },
+    el('div', { className: 'rt r-' + k.level, textContent: { high: 'High risk', some: 'Some warning signs', none: 'No warning signs found', unknown: 'Not enough data' }[k.level] }),
+    el('div', { textContent: `${n} warning sign${n === 1 ? '' : 's'} in ${n + k.passed.length} checks` }),
+    n ? el('ul', {}, ...k.signs.map(s => el('li', {}, el('b', { className: 'r-' + s.level, textContent: s.level === 'high' ? 'High' : 'Check' }), el('span', { textContent: s.text })))) : null,
+    k.unknown.length ? el('p', { textContent: 'Could not check: ' + k.unknown.join(', ').toLowerCase() + '.' }) : null,
+    el('p', { textContent: k.note })));
   nodes.push(el('h2', { textContent: 'Recent trades' }));
   if (r.recent_trades?.length) nodes.push(table([['Time (UTC)'], ['Side'], ['Amount', 'n'], ['Transaction', 'n']], r.recent_trades.map(t => el('tr', {},
     el('td', { textContent: t.time.slice(5, 16).replace('T', ' ') }), el('td', { textContent: t.side === 'buy' ? 'Buy' : 'Sell' }), el('td', { className: 'n', textContent: usd(t.usd) }),

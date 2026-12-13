@@ -1,4 +1,5 @@
 // Shared by the website and the MCP server. No dependencies.
+import { mintControls, riskCheck } from './risk.js';
 const env = globalThis.process?.env ?? {};
 const KEY = env.COINGECKO_API_KEY;
 const CG = KEY ? 'https://pro-api.coingecko.com/api/v3/onchain' : 'https://api.geckoterminal.com/api/v2';
@@ -58,8 +59,9 @@ export async function findToken(query) {
   const ids = [...mints].slice(0, 30);
   if (!ids.length) return { query: q, best: null, others: [], note: 'No Solana token with this exact ticker or name was found.', attribution: ATTRIBUTION };
   const byId = Object.fromEntries((jup ?? []).map(t => [t.id, t]));
-  const data = (await cg('/networks/solana/tokens/multi/' + ids.join(',') + '?include=top_pools')).data.map(d => {
-    recent.set(d.attributes.address, { at: Date.now(), multi: d, jup });
+  const res = await cg('/networks/solana/tokens/multi/' + ids.join(',') + '?include=top_pools');
+  const data = res.data.map(d => {
+    recent.set(d.attributes.address, { at: Date.now(), multi: d, pools: res.included, jup });
     return d.attributes;
   });
   const list = rank(data.map(a => toToken(a, byId[a.address], !!jup)));
@@ -78,7 +80,7 @@ async function mintAccount(address) {
   const j = await getJson(RPC, { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [address, { encoding: 'jsonParsed' }] }) });
   const p = j.result?.value?.data?.parsed;
-  return p?.type === 'mint' ? { mint_authority_active: !!p.info.mintAuthority, freeze_authority_active: !!p.info.freezeAuthority } : null;
+  return p?.type === 'mint' ? mintControls(p.info) : null;
 }
 const https = u => { try { return new URL(u).protocol === 'https:' ? u : null; } catch { return null; } };
 
@@ -86,16 +88,26 @@ export async function tokenReport(address, { trades = 10 } = {}) {
   const a = clean(address);
   if (!isAddress(a)) throw new Error('That is not a valid Solana address.');
   const hit = recent.get(a), fresh = hit && Date.now() - hit.at < 60000 ? hit : null;
-  const multi = fresh?.multi ?? (await cg('/networks/solana/tokens/multi/' + a + '?include=top_pools')).data[0];
+  const res = fresh ? null : await cg('/networks/solana/tokens/multi/' + a + '?include=top_pools');
+  const multi = fresh?.multi ?? res.data[0], pools = (fresh ? fresh.pools : res.included) ?? [];
   if (!multi) throw new Error('No token with trading pools was found at this address. It may be a wallet or a pool address.');
   const pool = multi.relationships?.top_pools?.data?.[0]?.id.replace('solana_', '');
   const [jup, info, mint, tr] = await Promise.all([
     fresh?.jup?.some(x => x.id === a) ? fresh.jup : jupiter(a), cg(`/networks/solana/tokens/${a}/info`).catch(() => null), mintAccount(a).catch(() => null),
     pool ? cg(`/networks/solana/pools/${pool}/trades?trade_volume_in_usd_greater_than=10`).catch(() => null) : null,
   ]);
-  const t = toToken(multi.attributes, jup?.find(x => x.id === a), !!jup), i = info?.data.attributes;
+  const j = jup?.find(x => x.id === a), t = toToken(multi.attributes, j, !!jup), i = info?.data.attributes;
+  // Pool price and trade counts describe the pool's base token, so use them only when that is this token.
+  const top = pools.find(x => x.id === 'solana_' + pool && x.relationships?.base_token?.data?.id === 'solana_' + a)?.attributes;
+  const honeypot = i?.is_honeypot;
+  const facts = {
+    ...t, liquidity_usd: t.liquidity_usd ?? num(top?.reserve_in_usd), holders: t.holders ?? i?.holders?.count ?? null, top10_pct: num(i?.holders?.distribution_percentage?.top_10),
+    creator_pct: num(i?.developer_holding_percentage), creator_tokens: num(j?.audit?.devMints), first_pool_at: j?.firstPool?.createdAt ?? null,
+    change24_pct: num(top?.price_change_percentage?.h24), buyers24: num(top?.transactions?.h24?.buyers), sellers24: num(top?.transactions?.h24?.sellers),
+    honeypot: honeypot === true || honeypot === 'yes' ? true : honeypot === false || honeypot === 'no' ? false : null,
+  };
   return {
-    ...t, holders: t.holders ?? i?.holders?.count ?? null, top10_pct: num(i?.holders?.distribution_percentage?.top_10),
+    ...facts, risk: riskCheck({ ...facts, controls: mint }),
     website: https(i?.websites?.[0]), x_handle: /^\w{1,15}$/.test(i?.twitter_handle ?? '') ? i.twitter_handle : null,
     mint_authority_active: mint?.mint_authority_active ?? null, freeze_authority_active: mint?.freeze_authority_active ?? null,
     recent_trades: tr && tr.data.slice(0, trades).map(({ attributes: x }) => ({ time: x.block_timestamp,

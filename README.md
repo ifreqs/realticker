@@ -36,7 +36,7 @@ claude mcp add realticker -- node /full/path/to/realticker/server.js
 | Tool | What it does |
 |---|---|
 | `find_token` | Finds the verified token for a ticker or name, and lists others with the same name |
-| `token_report` | Price, liquidity, holders, mint/freeze authority and recent trades for one address |
+| `token_report` | Price, liquidity, holders, risk warning signs and recent trades for one address |
 
 Optional environment variables: `COINGECKO_API_KEY` (uses the Pro API) and `SOLANA_RPC`.
 
@@ -52,13 +52,24 @@ Built from scratch in December 2026 for the Long Tail hackathon.
 
 Verified does not mean safe, and it is not financial advice.
 
+## Risk check
+
+Each report runs 16 checks and lists the warning signs it finds: active mint or freeze authority, permanent delegate, accounts frozen by default, transfer hook, transfer fee, Coingecko's honeypot flag, low liquidity, token age, creator holdings, creator history, top-10 share, few holders, a sharp price drop, almost no sellers, and missing verification.
+
+- **High risk:** at least one serious sign.
+- **Some warning signs:** only smaller signs.
+- **No warning signs found:** nothing in this data. It does not mean the token is safe.
+- **Not enough data:** more than half of the checks could not run.
+
+It does not give a scam probability, because the thresholds are our own rules and have not been tested against past scams. Checks that could not run are listed as such. Issuers of verified tokens such as USDC keep mint and freeze authority on purpose, so there these count as smaller signs.
+
 ## How Coingecko API is used
 
-Onchain endpoints: pool search, `tokens/multi`, token info and pool trades. They supply the Coingecko listing, price, liquidity, volume, top-10 holder share, links and trades.
+Onchain endpoints: pool search, `tokens/multi`, token info and pool trades. They supply the Coingecko listing, price, liquidity, volume, top-10 holder share, creator holdings, honeypot flag, 24-hour buyers and sellers, links and trades. Jupiter supplies the first trading date and the number of tokens the creator has made.
 
 ## How Solana is used
 
-Mint and freeze authority are read from the token's mint account through Solana RPC (`getAccountInfo`).
+Mint and freeze authority, and Token-2022 controls (permanent delegate, transfer hook, transfer fee, default frozen state), are read from the token's mint account through Solana RPC (`getAccountInfo`).
 
 ## Limits
 
