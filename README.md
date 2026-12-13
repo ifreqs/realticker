@@ -18,6 +18,10 @@ One of the others, opened from the same list:
 
 ![Unverified token with the same name](screenshots/copy.png)
 
+A risk check on an unverified token named Punch:
+
+![Risk check with 7 warning signs](screenshots/risk.png)
+
 ## Website
 
 The `docs` folder is a static site for GitHub Pages. It has no backend and needs no key: each visitor's browser calls the public APIs directly.

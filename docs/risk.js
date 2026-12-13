@@ -1,5 +1,6 @@
 // Turns facts about a token into plain warning signs. It gives no probability: there is no tested model behind one.
 const usd = n => '$' + Math.round(n).toLocaleString('en-US');
+const thin = v => v < 100 ? 'Almost no money is left in its trading pools, so you may not be able to sell.' : `Only ${usd(v)} in trading pools, so selling can move the price a lot.`;
 const DAY = 86400000;
 
 // Reads the token-program controls that matter to a holder. `info` is parsed mint data from Solana RPC.
@@ -34,13 +35,13 @@ export function riskCheck(t, now = Date.now()) {
     'Default freeze': flag(m?.frozen_by_default, 'New token accounts start frozen, so you may not be able to sell.'),
     'Transfer hook': flag(m?.transfer_hook, 'A custom program runs on every transfer and could block it.', 'check'),
     'Transfer fee': steps(m?.transfer_fee_pct, v => v >= 10, v => v > 0, v => `Every transfer is charged a ${v}% fee.`),
-    'Liquidity': verified ? (t.liquidity_usd == null ? null : t.liquidity_usd < 10000 ? ['check', `Only ${usd(t.liquidity_usd)} in trading pools, so selling can move the price a lot.`] : '')
-      : steps(t.liquidity_usd, v => v < 10000, v => v < 50000, v => `Only ${usd(v)} in trading pools, so selling can move the price a lot.`),
+    'Liquidity': verified ? (t.liquidity_usd == null ? null : t.liquidity_usd < 10000 ? ['check', thin(t.liquidity_usd)] : '')
+      : steps(t.liquidity_usd, v => v < 10000, v => v < 50000, thin),
     'Token age': steps(age, v => v < 1, v => v < 7, v => v < 1 ? 'It started trading less than 24 hours ago.' : `It started trading ${Math.floor(v)} day${v < 2 ? '' : 's'} ago.`),
     'Creator holdings': steps(t.creator_pct, v => v >= 20, v => v >= 5, v => `The creator wallet holds ${v.toFixed(1)}% of the supply.`),
     'Top 10 wallets': steps(t.top10_pct, v => !verified && v >= 80, v => v >= 50, v => `The top 10 wallets hold ${v.toFixed(1)}%. These can include pools and exchanges.`),
     'Holders': steps(t.holders, () => false, v => v < 100, v => `Only ${v} wallet${v === 1 ? '' : 's'} hold${v === 1 ? 's' : ''} it.`),
-    'Price drop': steps(t.change24_pct, v => v <= -80, v => v <= -50, v => `The price fell ${Math.abs(v).toFixed(0)}% in 24 hours.`),
+    'Price drop': steps(t.change24_pct, v => v <= -80, v => v <= -50, v => `The price fell ${v < -99 ? 'more than 99' : Math.abs(v).toFixed(0)}% in 24 hours.`),
     'Sellers': t.buyers24 == null || t.sellers24 == null ? null : enoughTrades && t.sellers24 < t.buyers24 * 0.05 ? ['high', `${t.buyers24} wallets bought in 24 hours but only ${t.sellers24} sold. Selling may be blocked.`] : '',
     'Creator history': t.creator_tokens == null ? null : !verified && t.creator_tokens >= 50 ? ['check', `The creator wallet has made ${t.creator_tokens.toLocaleString('en-US')} tokens.`] : '',
   };

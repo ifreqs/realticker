@@ -78,7 +78,7 @@ function report(r) {
     el('div', { className: 'name', textContent: `${r.name} (${r.symbol})` }),
     el('p', { textContent: why(r) }),
     el('span', { className: 'addr', textContent: r.address }), copy,
-    el('dl', {}, fact('Price', usd(r.price_usd)), fact('Liquidity', usd(r.liquidity_usd)), fact('24h volume', usd(r.volume24_usd)), fact('Market cap', usd(r.market_cap_usd)),
+    el('dl', {}, fact('Price', usd(r.price_usd)), fact('Liquidity', r.liquidity_usd > 0 && r.liquidity_usd < 0.01 ? 'Under $0.01' : usd(r.liquidity_usd)), fact('24h volume', usd(r.volume24_usd)), fact('Market cap', usd(r.market_cap_usd)),
       fact('Holders', count(r.holders)), fact('Held by top 10', r.top10_pct == null ? 'Unknown' : r.top10_pct.toFixed(1) + '%'), fact('Mint authority', auth(r.mint_authority_active)), fact('Freeze authority', auth(r.freeze_authority_active)),
       r.website ? fact('Website', ext(r.website, new URL(r.website).hostname)) : null, r.x_handle ? fact('X', ext('https://x.com/' + r.x_handle, '@' + r.x_handle)) : null))];
   const k = r.risk, n = k.signs.length;
