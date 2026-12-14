@@ -1,6 +1,6 @@
 {
   "name": "realticker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Type a Solana ticker or token address and see which token is verified. Website and MCP server. Data by Coingecko API.",
   "type": "module",
   "bin": {

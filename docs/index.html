@@ -52,7 +52,8 @@ footer{margin-top:44px;font-size:14px;color:#4c5a51}
 <p>Type a Solana ticker or paste a token address.</p>
 <form id="f"><input id="q" aria-label="Ticker or token address" placeholder="BONK" maxlength="60" autocomplete="off" spellcheck="false" required><button>Check</button></form>
 <div id="out" aria-live="polite"></div>
-<footer>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a>. Verification also uses Jupiter. Mint and freeze authority are read from Solana.<br>
+<footer>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a>. Verification also uses Jupiter. Mint and freeze authority, and whether the name can be changed, are read from Solana.<br>
+A locked name does not mean a token is the real one: copies can be locked too.<br>
 Verified means the token is listed on Coingecko and marked verified on Jupiter. It does not mean the token is safe. Not financial advice.</footer>
 </main>
 <script type="module">
@@ -80,6 +81,7 @@ function report(r) {
     el('span', { className: 'addr', textContent: r.address }), copy,
     el('dl', {}, fact('Price', usd(r.price_usd)), fact('Liquidity', r.liquidity_usd > 0 && r.liquidity_usd < 0.01 ? 'Under $0.01' : usd(r.liquidity_usd)), fact('24h volume', usd(r.volume24_usd)), fact('Market cap', usd(r.market_cap_usd)),
       fact('Holders', count(r.holders)), fact('Held by top 10', r.top10_pct == null ? 'Unknown' : r.top10_pct.toFixed(1) + '%'), fact('Mint authority', auth(r.mint_authority_active)), fact('Freeze authority', auth(r.freeze_authority_active)),
+      fact('Name and logo link', r.name_changeable == null ? 'Unknown' : r.name_changeable ? 'Can be changed' : 'Locked'),
       r.website ? fact('Website', ext(r.website, new URL(r.website).hostname)) : null, r.x_handle ? fact('X', ext('https://x.com/' + r.x_handle, '@' + r.x_handle)) : null))];
   const k = r.risk, n = k.signs.length;
   nodes.push(el('section', { className: 'card risk' },

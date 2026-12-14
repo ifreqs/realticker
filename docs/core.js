@@ -1,5 +1,6 @@
 // Shared by the website and the MCP server. No dependencies.
 import { mintControls, riskCheck } from './risk.js';
+import { nameChangeable } from './solana.js';
 const env = globalThis.process?.env ?? {};
 const KEY = env.COINGECKO_API_KEY;
 const CG = KEY ? 'https://pro-api.coingecko.com/api/v3/onchain' : 'https://api.geckoterminal.com/api/v2';
@@ -76,11 +77,17 @@ export async function findToken(query) {
   };
 }
 
-async function mintAccount(address) {
+async function account(address, encoding) {
   const j = await getJson(RPC, { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [address, { encoding: 'jsonParsed' }] }) });
-  const p = j.result?.value?.data?.parsed;
-  return p?.type === 'mint' ? mintControls(p.info) : null;
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [address, { encoding }] }) });
+  if (j.error || !j.result) throw new Error('Solana RPC error');
+  return j.result.value?.data ?? null;
+}
+const rawBytes = async address => { const d = await account(address, 'base64'); return d && Uint8Array.from(atob(d[0]), c => c.charCodeAt(0)); };
+async function mintAccount(address) {
+  const p = (await account(address, 'jsonParsed'))?.parsed;
+  if (p?.type !== 'mint') return null;
+  return { ...mintControls(p.info), name_changeable: await nameChangeable(address, p.info, rawBytes).catch(() => null) };
 }
 const https = u => { try { return new URL(u).protocol === 'https:' ? u : null; } catch { return null; } };
 
@@ -110,6 +117,7 @@ export async function tokenReport(address, { trades = 10 } = {}) {
     ...facts, risk: riskCheck({ ...facts, controls: mint }),
     website: https(i?.websites?.[0]), x_handle: /^\w{1,15}$/.test(i?.twitter_handle ?? '') ? i.twitter_handle : null,
     mint_authority_active: mint?.mint_authority_active ?? null, freeze_authority_active: mint?.freeze_authority_active ?? null,
+    name_changeable: mint?.name_changeable ?? null,
     recent_trades: tr && tr.data.slice(0, trades).map(({ attributes: x }) => ({ time: x.block_timestamp,
       side: x.to_token_address === a ? 'buy' : 'sell', usd: num(x.volume_in_usd), tx: x.tx_hash })),
     note: 'Verified means the token is listed on Coingecko and marked verified on Jupiter. It does not mean the token is safe or a good buy. Trades are from the top pool, $10 and over.',

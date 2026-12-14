@@ -69,11 +69,18 @@ It does not give a scam probability, because the thresholds are our own rules an
 
 ## How Coingecko API is used
 
-Onchain endpoints: pool search, `tokens/multi`, token info and pool trades. They supply the Coingecko listing, price, liquidity, volume, top-10 holder share, creator holdings, honeypot flag, 24-hour buyers and sellers, links and trades. Jupiter supplies the first trading date and the number of tokens the creator has made.
+Onchain endpoints: pool search, `tokens/multi`, token info and pool trades. They supply the Coingecko listing, price, liquidity, volume, top-10 holder share, creator holdings, honeypot flag, 24-hour buyers and sellers, links and trades. Jupiter supplies the first trading date.
 
 ## How Solana is used
 
 Mint and freeze authority, and Token-2022 controls (permanent delegate, transfer hook, transfer fee, default frozen state), are read from the token's mint account through Solana RPC (`getAccountInfo`).
+
+**Name and logo link** shows whether someone can still change the token's name, ticker or logo link. It is read from the Metaplex metadata account, or from the mint itself for Token-2022 tokens that store their metadata there.
+
+- **Can be changed:** an update authority (or metadata pointer authority) is still set.
+- **Locked:** nobody can change that record. The files behind the link may still change if they are hosted on an ordinary server.
+
+This is a fact, not a warning sign, and it is not part of the risk check. The verified BONK can still be changed, while some copies are locked.
 
 ## Limits
 
