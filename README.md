@@ -58,7 +58,7 @@ Verified does not mean safe, and it is not financial advice.
 
 ## Risk check
 
-Each report runs 16 checks and lists the warning signs it finds: active mint or freeze authority, permanent delegate, accounts frozen by default, transfer hook, transfer fee, Coingecko's honeypot flag, low liquidity, token age, creator holdings, creator history, top-10 share, few holders, a sharp price drop, almost no sellers, and missing verification.
+Each report runs 15 checks and lists the warning signs it finds: active mint or freeze authority, permanent delegate, accounts frozen by default, transfer hook, transfer fee, Coingecko's honeypot flag, low liquidity, token age, creator holdings, top-10 share, few holders, a sharp price drop, almost no sellers, and missing verification.
 
 - **High risk:** at least one serious sign.
 - **Some warning signs:** only smaller signs.

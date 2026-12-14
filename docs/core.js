@@ -102,7 +102,7 @@ export async function tokenReport(address, { trades = 10 } = {}) {
   const honeypot = i?.is_honeypot;
   const facts = {
     ...t, liquidity_usd: t.liquidity_usd ?? num(top?.reserve_in_usd), holders: t.holders ?? i?.holders?.count ?? null, top10_pct: num(i?.holders?.distribution_percentage?.top_10),
-    creator_pct: num(i?.developer_holding_percentage), creator_tokens: num(j?.audit?.devMints), first_pool_at: j?.firstPool?.createdAt ?? null,
+    creator_pct: num(i?.developer_holding_percentage), first_pool_at: j?.firstPool?.createdAt ?? null,
     change24_pct: num(top?.price_change_percentage?.h24), buyers24: num(top?.transactions?.h24?.buyers), sellers24: num(top?.transactions?.h24?.sellers),
     honeypot: honeypot === true || honeypot === 'yes' ? true : honeypot === false || honeypot === 'no' ? false : null,
   };

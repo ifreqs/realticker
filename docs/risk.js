@@ -43,7 +43,6 @@ export function riskCheck(t, now = Date.now()) {
     'Holders': steps(t.holders, () => false, v => v < 100, v => `Only ${v} wallet${v === 1 ? '' : 's'} hold${v === 1 ? 's' : ''} it.`),
     'Price drop': steps(t.change24_pct, v => v <= -80, v => v <= -50, v => `The price fell ${v < -99 ? 'more than 99' : Math.abs(v).toFixed(0)}% in 24 hours.`),
     'Sellers': t.buyers24 == null || t.sellers24 == null ? null : enoughTrades && t.sellers24 < t.buyers24 * 0.05 ? ['high', `${t.buyers24} wallets bought in 24 hours but only ${t.sellers24} sold. Selling may be blocked.`] : '',
-    'Creator history': t.creator_tokens == null ? null : !verified && t.creator_tokens >= 50 ? ['check', `The creator wallet has made ${t.creator_tokens.toLocaleString('en-US')} tokens.`] : '',
   };
   const all = Object.entries(checks);
   const signs = all.filter(([, r]) => r).map(([name, [level, text]]) => ({ name, level, text })).sort((a, b) => (a.level === 'high' ? 0 : 1) - (b.level === 'high' ? 0 : 1));
