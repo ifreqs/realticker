@@ -20,7 +20,7 @@ One of the others, opened from the same list:
 
 A risk check on an unverified token named Punch:
 
-![Risk check with 7 warning signs](screenshots/risk.png)
+![Risk check with 6 warning signs](screenshots/risk.png)
 
 ## Website
 
