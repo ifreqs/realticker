@@ -77,11 +77,25 @@ export async function findToken(query) {
   };
 }
 
-async function account(address, encoding) {
-  const j = await getJson(RPC, { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [address, { encoding }] }) });
+async function rpc(method, params) {
+  const j = await getJson(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
   if (j.error || !j.result) throw new Error('Solana RPC error');
-  return j.result.value?.data ?? null;
+  return j.result;
+}
+const account = async (address, encoding) => (await rpc('getAccountInfo', [address, { encoding }])).value?.data ?? null;
+
+// Share of supply held by holder groups, from Coingecko token info: [label, percent] pairs.
+export function holderSpread(d) {
+  if (!d || typeof d !== 'object') return null;
+  const mid = Object.keys(d).filter(k => /^\d+_\d+$/.test(k)).sort((x, y) => parseInt(x) - parseInt(y));
+  if (d.top_10 == null || d.rest == null) return null;
+  const rows = [['Top 10', d.top_10], ...mid.map(k => [k.replace('_', ' to '), d[k]]), ['Everyone else', d.rest]].map(([k, v]) => [k, num(v)]);
+  return rows.every(([, v]) => v != null) ? rows : null;
+}
+// Daily closing prices of the top pool for up to 30 days, from Coingecko.
+async function priceHistory(pool) {
+  const r = await cg(`/networks/solana/pools/${pool}/ohlcv/day?limit=30&currency=usd&token=base`);
+  return (r.data?.attributes?.ohlcv_list ?? []).map(([t, , , , c]) => ({ day: new Date(t * 1000).toISOString().slice(0, 10), close: num(c) })).filter(x => x.close != null).reverse();
 }
 const rawBytes = async address => { const d = await account(address, 'base64'); return d && Uint8Array.from(atob(d[0]), c => c.charCodeAt(0)); };
 async function mintAccount(address) {
@@ -91,17 +105,19 @@ async function mintAccount(address) {
 }
 const https = u => { try { return new URL(u).protocol === 'https:' ? u : null; } catch { return null; } };
 
-export async function tokenReport(address, { trades = 10 } = {}) {
+export async function tokenReport(address, { trades = 10, maxAge = 60000 } = {}) {
   const a = clean(address);
   if (!isAddress(a)) throw new Error('That is not a valid Solana address.');
-  const hit = recent.get(a), fresh = hit && Date.now() - hit.at < 60000 ? hit : null;
+  const hit = recent.get(a), fresh = hit && Date.now() - hit.at < maxAge ? hit : null;
   const res = fresh ? null : await cg('/networks/solana/tokens/multi/' + a + '?include=top_pools');
   const multi = fresh?.multi ?? res.data[0], pools = (fresh ? fresh.pools : res.included) ?? [];
   if (!multi) throw new Error('No token with trading pools was found at this address. It may be a wallet or a pool address.');
   const pool = multi.relationships?.top_pools?.data?.[0]?.id.replace('solana_', '');
-  const [jup, info, mint, tr] = await Promise.all([
+  const full = trades > 0;
+  const [jup, info, mint, tr, history] = await Promise.all([
     fresh?.jup?.some(x => x.id === a) ? fresh.jup : jupiter(a), cg(`/networks/solana/tokens/${a}/info`).catch(() => null), mintAccount(a).catch(() => null),
-    pool ? cg(`/networks/solana/pools/${pool}/trades?trade_volume_in_usd_greater_than=10`).catch(() => null) : null,
+    pool && full ? cg(`/networks/solana/pools/${pool}/trades?trade_volume_in_usd_greater_than=10`).catch(() => null) : null,
+    pool && full ? priceHistory(pool).catch(() => null) : null,
   ]);
   const j = jup?.find(x => x.id === a), t = toToken(multi.attributes, j, !!jup), i = info?.data.attributes;
   // Pool price and trade counts describe the pool's base token, so use them only when that is this token.
@@ -118,9 +134,45 @@ export async function tokenReport(address, { trades = 10 } = {}) {
     website: https(i?.websites?.[0]), x_handle: /^\w{1,15}$/.test(i?.twitter_handle ?? '') ? i.twitter_handle : null,
     mint_authority_active: mint?.mint_authority_active ?? null, freeze_authority_active: mint?.freeze_authority_active ?? null,
     name_changeable: mint?.name_changeable ?? null,
+    holder_spread: holderSpread(i?.holders?.distribution_percentage), price_30d: history,
     recent_trades: tr && tr.data.slice(0, trades).map(({ attributes: x }) => ({ time: x.block_timestamp,
       side: x.to_token_address === a ? 'buy' : 'sell', usd: num(x.volume_in_usd), tx: x.tx_hash })),
     note: 'Verified means the token is listed on Coingecko and marked verified on Jupiter. It does not mean the token is safe or a good buy. Trades are from the top pool, $10 and over.',
     attribution: ATTRIBUTION,
   };
+}
+
+// Counts risk levels. Tokens whose check failed count as 'failed'.
+export function tally(levels) {
+  const c = { high: 0, some: 0, none: 0, unknown: 0, failed: 0 };
+  for (const l of levels) c[l in c ? l : 'failed']++;
+  return c;
+}
+const LEVEL = { high: 'high risk', some: 'some warning signs', none: 'no warning signs found', unknown: 'not enough data', failed: 'check failed' };
+export function summary(c) {
+  const total = Object.values(c).reduce((a, b) => a + b, 0);
+  const parts = Object.entries(c).filter(([, n]) => n).map(([l, n]) => `${n} ${LEVEL[l]}`);
+  return `${total} token${total === 1 ? '' : 's'} checked: ${parts.join(', ')}.`;
+}
+
+// Runs the risk check on every token in a list, one at a time so the free API is not flooded.
+export async function scanTokens(list, onProgress) {
+  const tokens = [];
+  for (const [i, t] of list.entries()) {
+    onProgress?.(i + 1, list.length);
+    try {
+      const r = await tokenReport(t.address, { trades: 0, maxAge: 600000 });
+      tokens.push({ name: r.name, symbol: r.symbol, address: r.address, status: r.status, level: r.risk.level,
+        high_signs: r.risk.signs.filter(s => s.level === 'high').length, signs: r.risk.signs.length, first_sign: r.risk.signs[0]?.text ?? null, volume24_usd: r.volume24_usd });
+    } catch (e) {
+      tokens.push({ name: t.name, symbol: t.symbol, address: t.address, status: t.status, level: 'failed', error: e.message });
+    }
+  }
+  const counts = tally(tokens.map(t => t.level));
+  return { counts, summary: summary(counts), tokens,
+    note: 'Warning signs, not a probability. A token with no signs can still be a scam or lose all its value.', attribution: ATTRIBUTION };
+}
+export async function scanName(query, onProgress) {
+  const f = await findToken(query), list = f.best ? [f.best, ...f.others] : f.others;
+  return { query: f.query, found: list.length, ...(list.length ? await scanTokens(list, onProgress) : { counts: tally([]), summary: f.note, tokens: [] }) };
 }

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RealTicker: find the verified Solana token</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f6f3;color:#17211b;font:16px/1.5 system-ui,sans-serif}
@@ -42,12 +43,48 @@ th,td{text-align:left;padding:9px 8px 9px 0;border-bottom:1px solid #d3dad5;whit
 th{font-weight:500;color:#4c5a51}
 .n{text-align:right;font-variant-numeric:tabular-nums}
 a{color:inherit;text-underline-offset:3px}
+.scan{margin:28px 0 0;padding:20px;border:1.5px dashed #9aa89f;border-radius:8px}
+.scan button.go{font-weight:650;padding:10px 18px;border:0;background:#17211b;color:#fff}
+.scan button.go:disabled{opacity:.5;cursor:wait}
+.spread{display:flex;height:22px;border-radius:5px;overflow:hidden;margin-top:10px;background:#eef1ee}
+.spread i{width:var(--w);height:100%}
+.keys{list-style:none;padding:0;margin:10px 0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.keys b{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.chart{display:block;width:100%;height:120px;margin-top:10px}
 .link{border:0;background:none;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px}
 footer{margin-top:44px;font-size:14px;color:#4c5a51}
+header{display:flex;align-items:center;gap:12px;margin-bottom:28px;font-weight:700;font-size:20px;letter-spacing:-.01em}
+header svg{width:44px;height:44px;flex:none}
+.bar{height:8px;border-radius:4px;background:#d3dad5;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:#2f7d55;transition:width .4s ease}
+.dots{display:inline-flex;gap:5px;margin-left:8px;vertical-align:middle}
+.dots i{width:7px;height:7px;border-radius:50%;background:#2f7d55}
+@media (prefers-reduced-motion:no-preference){
+  #out>*{animation:rise .45s cubic-bezier(.2,.7,.3,1) both}
+  #out>*:nth-child(2){animation-delay:.07s}#out>*:nth-child(3){animation-delay:.14s}#out>*:nth-child(4){animation-delay:.21s}#out>*:nth-child(n+5){animation-delay:.28s}
+  .rt{animation:pop .5s .2s cubic-bezier(.3,1.6,.5,1) both}
+  .risk li{animation:rise .35s both}
+  .risk li:nth-child(2){animation-delay:.05s}.risk li:nth-child(3){animation-delay:.1s}.risk li:nth-child(4){animation-delay:.15s}.risk li:nth-child(n+5){animation-delay:.2s}
+  .spread i{animation:grow .9s .25s cubic-bezier(.2,.7,.3,1) both}
+  .chart polyline{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.2s .2s ease-out forwards}
+  .dots i{animation:blink 1s infinite both}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+  header .tick{stroke-dasharray:20;stroke-dashoffset:20;animation:tick .6s .3s ease-out forwards}
+  header .lines{animation:slide .6s ease-out both}
+  .card.verified{animation:rise .45s both,glow 1.6s .5s ease-out}
+}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes pop{from{opacity:0;transform:scale(.85)}}
+@keyframes grow{from{width:0}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@keyframes tick{to{stroke-dashoffset:0}}
+@keyframes slide{from{opacity:0;transform:translateX(-6px)}}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(47,125,85,.45)}100%{box-shadow:0 0 0 14px rgba(47,125,85,0)}}
 </style>
 </head>
 <body>
 <main>
+<header><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#17211b"/><path class="lines" d="M14 20h36M14 32h22M14 44h14" stroke="#9aa89f" stroke-width="5" stroke-linecap="round"/><circle cx="44" cy="42" r="12" fill="#2f7d55"/><path class="tick" d="M38.5 42l4 4 7-8" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>RealTicker</header>
 <h1>Which token is the real one?</h1>
 <p>Type a Solana ticker or paste a token address.</p>
 <form id="f"><input id="q" aria-label="Ticker or token address" placeholder="BONK" maxlength="60" autocomplete="off" spellcheck="false" required><button>Check</button></form>
@@ -57,7 +94,7 @@ A locked name does not mean a token is the real one: copies can be locked too.<b
 Verified means the token is listed on Coingecko and marked verified on Jupiter. It does not mean the token is safe. Not financial advice.</footer>
 </main>
 <script type="module">
-import { findToken, tokenReport, isAddress, clean, events } from './core.js';
+import { findToken, tokenReport, scanTokens, isAddress, clean, events } from './core.js';
 const $ = id => document.getElementById(id), out = $('out');
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const usd = n => n == null ? 'Unknown' : n >= 1 || n === 0 ? '$' + Intl.NumberFormat('en-US', { notation: n >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: 2 }).format(n) : '$' + n.toLocaleString('en-US', { maximumSignificantDigits: 4 });
@@ -90,12 +127,32 @@ function report(r) {
     n ? el('ul', {}, ...k.signs.map(s => el('li', {}, el('b', { className: 'r-' + s.level, textContent: s.level === 'high' ? 'High' : 'Check' }), el('span', { textContent: s.text })))) : null,
     k.unknown.length ? el('p', { textContent: 'Could not check: ' + k.unknown.join(', ').toLowerCase() + '.' }) : null,
     el('p', { textContent: k.note })));
+  const h = r.price_30d;
+  if (h?.length > 1) {
+    const ch = (h.at(-1).close / h[0].close - 1) * 100;
+    nodes.push(el('h2', { textContent: `Price, last ${h.length} days` }), el('p', { textContent: `${usd(h[0].close)} on ${h[0].day}, ${usd(h.at(-1).close)} on ${h.at(-1).day}: ${ch >= 0 ? 'up' : 'down'} ${Math.abs(ch).toFixed(1)}%. Daily close of the top pool.` }), spark(h.map(x => x.close)));
+  }
+  if (r.holder_spread) {
+    const C = ['#17211b', '#2f7d55', '#5f9c79', '#87b89c', '#b4cfbf', '#d3dad5'], c = i => i === r.holder_spread.length - 1 ? C[5] : C[i];
+    nodes.push(el('h2', { textContent: 'Who holds the supply' }),
+      el('div', { className: 'spread' }, ...r.holder_spread.map(([k, v], i) => el('i', { style: `--w:${v}%;background:${c(i)}`, title: `${k}: ${v.toFixed(1)}%` }))),
+      el('ul', { className: 'keys' }, ...r.holder_spread.map(([k, v], i) => el('li', {}, el('b', { style: 'background:' + c(i) }), `${k}: ${v.toFixed(1)}%`))),
+      el('p', { textContent: 'Wallets ranked by balance. Top wallets can include trading pools and exchanges. Holder data from Coingecko.' }));
+  }
   nodes.push(el('h2', { textContent: 'Recent trades' }));
   if (r.recent_trades?.length) nodes.push(table([['Time (UTC)'], ['Side'], ['Amount', 'n'], ['Transaction', 'n']], r.recent_trades.map(t => el('tr', {},
     el('td', { textContent: t.time.slice(5, 16).replace('T', ' ') }), el('td', { textContent: t.side === 'buy' ? 'Buy' : 'Sell' }), el('td', { className: 'n', textContent: usd(t.usd) }),
     el('td', { className: 'n' }, ext('https://solscan.io/tx/' + t.tx, t.tx.slice(0, 6) + '…'))))), el('p', { textContent: 'Trades of $10 and over in the top pool.' }));
   else nodes.push(el('p', { textContent: r.recent_trades ? 'No trades of $10 or more in the last 24 hours.' : 'Trades could not be loaded.' }));
   return nodes;
+}
+function spark(v) {
+  const NS = 'http://www.w3.org/2000/svg', min = Math.min(...v), max = Math.max(...v), W = 600, H = 120;
+  const pts = v.map((y, i) => `${(i / (v.length - 1) * W).toFixed(1)},${(H - 6 - (max > min ? (y - min) / (max - min) : 0.5) * (H - 12)).toFixed(1)}`).join(' ');
+  const svg = document.createElementNS(NS, 'svg'), line = document.createElementNS(NS, 'polyline');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'chart'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Daily closing price');
+  line.setAttribute('points', pts); line.setAttribute('pathLength', '1'); line.setAttribute('fill', 'none'); line.setAttribute('stroke', v.at(-1) >= v[0] ? '#2f7d55' : '#a83a2c'); line.setAttribute('stroke-width', '2.5');
+  svg.append(line); return svg;
 }
 function others(title, list) {
   if (!list.length) return [];
@@ -105,13 +162,38 @@ function others(title, list) {
     return el('tr', {}, el('td', { textContent: t.symbol.slice(0, 16) }), el('td', {}, b), el('td', { className: 's-' + cls(t.status), textContent: words[t.status] }), el('td', { className: 'n', textContent: usd(t.volume24_usd) }));
   }))];
 }
-events.onWait = ms => out.replaceChildren(el('p', { textContent: `The free data service is busy. Trying again in ${ms / 1000} seconds…` }));
+const LV = { high: ['High risk', 'r-high'], some: ['Some signs', 'r-some'], none: ['None found', 'r-none'], unknown: ['Not enough data', 'r-unknown'], failed: ['Check failed', 'r-unknown'] };
+function scanBox(list) {
+  if (list.length < 2) return [];
+  const box = el('section', { className: 'scan' }), b = el('button', { className: 'go', type: 'button', textContent: `Check all ${list.length} tokens with this name` });
+  const msg = el('p', { textContent: 'Runs the risk check on each one, one at a time. On the free data service this can take a few minutes.' }), fill = el('i'), bar = el('div', { className: 'bar', hidden: true }, fill);
+  b.onclick = async () => {
+    b.disabled = true; const me = run; waitMsg = msg;
+    try {
+      bar.hidden = false;
+      const s = await scanTokens(list, (i, n) => { msg.textContent = `Checking ${i} of ${n}…`; fill.style.width = (i - 1) / n * 100 + '%'; });
+      if (me !== run) return;
+      box.replaceChildren(el('div', { className: 'rt', textContent: s.summary }),
+        table([['Token'], ['Address'], ['Status'], ['Risk'], ['Main sign']], s.tokens.map(t => {
+          const a = el('button', { className: 'link', type: 'button', textContent: t.address.slice(0, 6) + '…' + t.address.slice(-4), title: t.address });
+          a.onclick = () => { $('q').value = t.address; go(t.address); };
+          return el('tr', {}, el('td', { textContent: t.symbol.slice(0, 16) }), el('td', {}, a), el('td', { className: 's-' + cls(t.status), textContent: words[t.status] }),
+            el('td', { className: LV[t.level][1], textContent: LV[t.level][0] }), el('td', { textContent: t.first_sign ?? t.error ?? '', style: 'white-space:normal;min-width:220px' }));
+        })), el('p', { textContent: s.note }));
+    } catch (e) { msg.textContent = e.message; b.disabled = false; }
+    finally { waitMsg = null; }
+  };
+  box.append(b, msg, bar);
+  return [box];
+}
+let waitMsg = null;
+events.onWait = ms => { const t = `The free data service is busy. Trying again in ${ms / 1000} seconds…`; if (waitMsg) waitMsg.textContent = t; else out.replaceChildren(el('p', { textContent: t })); };
 let run = 0;
 async function go(raw) {
   const id = ++run, q = clean(raw), btn = document.querySelector('form button');
   if (!q) return;
   history.replaceState(null, '', '#' + encodeURIComponent(q));
-  btn.disabled = true; out.replaceChildren(el('p', { textContent: 'Checking…' }));
+  btn.disabled = true; out.replaceChildren(el('p', {}, 'Checking', el('span', { className: 'dots' }, el('i'), el('i'), el('i'))));
   try {
     let nodes;
     if (isAddress(q)) nodes = report(await tokenReport(q));
@@ -120,6 +202,7 @@ async function go(raw) {
       nodes = [el('p', { textContent: f.note })];
       if (f.best) nodes.push(...report(await tokenReport(f.best.address)));
       nodes.push(...others('Other tokens with this name', f.best ? f.others : []), ...others('Tokens with this name', f.best ? [] : f.others));
+      nodes.push(...scanBox(f.best ? [f.best, ...f.others] : f.others));
     }
     if (id === run) out.replaceChildren(...nodes);
   } catch (e) { if (id === run) out.replaceChildren(el('p', { textContent: e.message })); }

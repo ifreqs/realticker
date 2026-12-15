@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" width="64" alt="RealTicker logo">
+
 # RealTicker
 
 **Live: https://ifreqs.github.io/realticker/**
@@ -40,7 +42,8 @@ claude mcp add realticker -- node /full/path/to/realticker/server.js
 | Tool | What it does |
 |---|---|
 | `find_token` | Finds the verified token for a ticker or name, and lists others with the same name |
-| `token_report` | Price, liquidity, holders, risk warning signs and recent trades for one address |
+| `token_report` | Price, liquidity, holders, risk warning signs, 30-day price, holder spread and recent trades for one address |
+| `scan_name` | Runs the risk check on every token that shares a ticker or name, and counts each risk level |
 
 Optional environment variables: `COINGECKO_API_KEY` (uses the Pro API) and `SOLANA_RPC`.
 
@@ -67,9 +70,13 @@ Each report runs 15 checks and lists the warning signs it finds: active mint or 
 
 It does not give a scam probability, because the thresholds are our own rules and have not been tested against past scams. Checks that could not run are listed as such. Issuers of verified tokens such as USDC keep mint and freeze authority on purpose, so there these count as smaller signs.
 
+## Check all tokens with a name
+
+After a ticker search, **Check all N tokens with this name** runs the risk check on every token in the list, one at a time, and sums it up. On Dec 15, 2026, PUNCH gave: *18 tokens checked: 16 high risk, 1 some warning signs, 1 no warning signs found.* The one with no signs was the verified token.
+
 ## How Coingecko API is used
 
-Onchain endpoints: pool search, `tokens/multi`, token info and pool trades. They supply the Coingecko listing, price, liquidity, volume, top-10 holder share, creator holdings, honeypot flag, 24-hour buyers and sellers, links and trades. Jupiter supplies the first trading date.
+Onchain endpoints: pool search, `tokens/multi`, token info, pool trades and pool OHLCV (daily closes for the 30-day price line). They supply the Coingecko listing, price, liquidity, volume, holder spread (top 10, 11 to 20, 21 to 40, everyone else), creator holdings, honeypot flag, 24-hour buyers and sellers, links and trades. Jupiter supplies the first trading date.
 
 ## How Solana is used
 

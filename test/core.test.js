@@ -17,3 +17,15 @@ test('input', () => {
   assert.ok(isAddress('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'));
   assert.ok(!isAddress('BONK'));
 });
+import { tally, summary } from '../docs/core.js';
+test('scan tally and summary', () => {
+  const c = tally(['high', 'high', 'some', 'none', 'oops']);
+  assert.deepEqual(c, { high: 2, some: 1, none: 1, unknown: 0, failed: 1 });
+  assert.equal(summary(c), '5 tokens checked: 2 high risk, 1 some warning signs, 1 no warning signs found, 1 check failed.');
+});
+import { holderSpread } from '../docs/core.js';
+test('holder spread needs all four groups', () => {
+  assert.deepEqual(holderSpread({ top_10: '40.337', '11_20': '9.8586', '21_40': '11.6663', rest: '38.1381' }).map(r => r[0]), ['Top 10', '11 to 20', '21 to 40', 'Everyone else']);
+  assert.equal(holderSpread({ top_10: '40' }), null);
+  assert.equal(holderSpread(null), null);
+});
