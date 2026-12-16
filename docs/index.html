@@ -89,12 +89,13 @@ header svg{width:44px;height:44px;flex:none}
 <p>Type a Solana ticker or paste a token address.</p>
 <form id="f"><input id="q" aria-label="Ticker or token address" placeholder="BONK" maxlength="60" autocomplete="off" spellcheck="false" required><button>Check</button></form>
 <div id="out" aria-live="polite"></div>
+<section class="scan" id="trend"><div class="rt">What is trending on Solana right now?</div><p>Checks the top 10 trending Solana tokens: which are verified, and which show warning signs. On the free data service this takes a few minutes.</p><button class="go" type="button" id="tgo">Check trending tokens</button></section>
 <footer>Data by <a href="https://www.coingecko.com/en/api">Coingecko API</a>. Verification also uses Jupiter. Mint and freeze authority, and whether the name can be changed, are read from Solana.<br>
 A locked name does not mean a token is the real one: copies can be locked too.<br>
 Verified means the token is listed on Coingecko and marked verified on Jupiter. It does not mean the token is safe. Not financial advice.</footer>
 </main>
 <script type="module">
-import { findToken, tokenReport, scanTokens, isAddress, clean, events } from './core.js';
+import { findToken, tokenReport, scanTokens, scanTrending, isAddress, clean, events } from './core.js';
 const $ = id => document.getElementById(id), out = $('out');
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const usd = n => n == null ? 'Unknown' : n >= 1 || n === 0 ? '$' + Intl.NumberFormat('en-US', { notation: n >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: 2 }).format(n) : '$' + n.toLocaleString('en-US', { maximumSignificantDigits: 4 });
@@ -173,19 +174,32 @@ function scanBox(list) {
       bar.hidden = false;
       const s = await scanTokens(list, (i, n) => { msg.textContent = `Checking ${i} of ${n}…`; fill.style.width = (i - 1) / n * 100 + '%'; });
       if (me !== run) return;
-      box.replaceChildren(el('div', { className: 'rt', textContent: s.summary }),
-        table([['Token'], ['Address'], ['Status'], ['Risk'], ['Main sign']], s.tokens.map(t => {
-          const a = el('button', { className: 'link', type: 'button', textContent: t.address.slice(0, 6) + '…' + t.address.slice(-4), title: t.address });
-          a.onclick = () => { $('q').value = t.address; go(t.address); };
-          return el('tr', {}, el('td', { textContent: t.symbol.slice(0, 16) }), el('td', {}, a), el('td', { className: 's-' + cls(t.status), textContent: words[t.status] }),
-            el('td', { className: LV[t.level][1], textContent: LV[t.level][0] }), el('td', { textContent: t.first_sign ?? t.error ?? '', style: 'white-space:normal;min-width:220px' }));
-        })), el('p', { textContent: s.note }));
+      box.replaceChildren(...scanResult(s));
     } catch (e) { msg.textContent = e.message; b.disabled = false; }
     finally { waitMsg = null; }
   };
   box.append(b, msg, bar);
   return [box];
 }
+function scanResult(s, intro) {
+  return [intro, el('div', { className: 'rt', textContent: s.summary }),
+    table([['Token'], ['Address'], ['Status'], ['Risk'], ['Main sign']], s.tokens.map(t => {
+      const a = el('button', { className: 'link', type: 'button', textContent: t.address.slice(0, 6) + '…' + t.address.slice(-4), title: t.address });
+      a.onclick = () => { $('q').value = t.address; go(t.address); scrollTo({ top: 0, behavior: 'smooth' }); };
+      return el('tr', {}, el('td', { textContent: (t.symbol ?? '').slice(0, 16) }), el('td', {}, a), el('td', { className: 's-' + cls(t.status), textContent: words[t.status] ?? 'Unknown' }),
+        el('td', { className: LV[t.level][1], textContent: LV[t.level][0] }), el('td', { textContent: t.first_sign ?? t.error ?? '', style: 'white-space:normal;min-width:220px' }));
+    })), el('p', { textContent: s.note ?? '' })].filter(Boolean);
+}
+$('tgo').onclick = async () => {
+  const box = $('trend'), b = $('tgo'), msg = box.querySelector('p'), fill = el('i'), bar = el('div', { className: 'bar' }, fill);
+  b.disabled = true; box.append(bar); waitMsg = msg; msg.textContent = 'Loading the trending list…';
+  try {
+    const s = await scanTrending(10, (i, n) => { msg.textContent = `Checking ${i} of ${n}…`; fill.style.width = (i - 1) / n * 100 + '%'; });
+    const when = new Date(s.checked_at ?? Date.now()).toISOString().slice(0, 16).replace('T', ' ');
+    box.replaceChildren(...scanResult(s, el('p', { textContent: `Top ${s.found} trending Solana tokens, checked ${when} UTC. ${s.verified ?? 0} of ${s.found} are verified by both Coingecko and Jupiter.` })));
+  } catch (e) { msg.textContent = e.message; b.disabled = false; bar.remove(); }
+  finally { waitMsg = null; }
+};
 let waitMsg = null;
 events.onWait = ms => { const t = `The free data service is busy. Trying again in ${ms / 1000} seconds…`; if (waitMsg) waitMsg.textContent = t; else out.replaceChildren(el('p', { textContent: t })); };
 let run = 0;

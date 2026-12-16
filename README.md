@@ -8,6 +8,8 @@ Type a Solana ticker or paste a token address. See which token is verified, its 
 
 Anyone can create a token called BONK. RealTicker shows which one is listed on Coingecko and verified on Jupiter, and lists the others with the same name.
 
+One click also checks the top 10 Solana tokens trending right now: which are verified, and which show warning signs.
+
 Data by [Coingecko API](https://www.coingecko.com/en/api).
 
 ## Screenshots
@@ -44,6 +46,7 @@ claude mcp add realticker -- node /full/path/to/realticker/server.js
 | `find_token` | Finds the verified token for a ticker or name, and lists others with the same name |
 | `token_report` | Price, liquidity, holders, risk warning signs, 30-day price, holder spread and recent trades for one address |
 | `scan_name` | Runs the risk check on every token that shares a ticker or name, and counts each risk level |
+| `scan_trending` | Takes the Solana tokens trending on Coingecko right now and shows which are verified and which show warning signs |
 
 Optional environment variables: `COINGECKO_API_KEY` (uses the Pro API) and `SOLANA_RPC`.
 

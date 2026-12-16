@@ -172,6 +172,27 @@ export async function scanTokens(list, onProgress) {
   return { counts, summary: summary(counts), tokens,
     note: 'Warning signs, not a probability. A token with no signs can still be a scam or lose all its value.', attribution: ATTRIBUTION };
 }
+// SOL, USDC and USDT are the other side of most pools, so they are not the token that is trending.
+const BASE_SKIP = new Set(['So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB']);
+// The tokens of the pools trending on Solana right now, in trending order, each listed once.
+export function trendingTokens(res, limit = 10) {
+  const byId = Object.fromEntries((res?.included ?? []).map(t => [t.id, t.attributes]));
+  const seen = new Set(), list = [];
+  for (const p of res?.data ?? []) {
+    const a = byId[p.relationships?.base_token?.data?.id];
+    if (!a?.address || seen.has(a.address) || BASE_SKIP.has(a.address)) continue;
+    seen.add(a.address);
+    list.push({ name: a.name, symbol: a.symbol, address: a.address });
+    if (list.length >= limit) break;
+  }
+  return list;
+}
+export async function scanTrending(limit = 10, onProgress) {
+  const list = trendingTokens(await cg('/networks/solana/trending_pools?include=base_token'), limit);
+  if (!list.length) return { found: 0, counts: tally([]), summary: 'No trending Solana pools were returned.', tokens: [] };
+  const s = await scanTokens(list, onProgress);
+  return { found: list.length, verified: s.tokens.filter(t => t.status === 'verified').length, checked_at: new Date().toISOString(), ...s };
+}
 export async function scanName(query, onProgress) {
   const f = await findToken(query), list = f.best ? [f.best, ...f.others] : f.others;
   return { query: f.query, found: list.length, ...(list.length ? await scanTokens(list, onProgress) : { counts: tally([]), summary: f.note, tokens: [] }) };

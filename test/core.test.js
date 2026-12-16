@@ -29,3 +29,13 @@ test('holder spread needs all four groups', () => {
   assert.equal(holderSpread({ top_10: '40' }), null);
   assert.equal(holderSpread(null), null);
 });
+import { trendingTokens } from '../docs/core.js';
+test('trending list: base tokens once, in order, without SOL', () => {
+  const tok = (id, address, symbol) => ({ id, attributes: { address, symbol, name: symbol } });
+  const pool = id => ({ relationships: { base_token: { data: { id } } } });
+  const res = { data: [pool('a'), pool('sol'), pool('b'), pool('a'), pool('missing'), pool('c')],
+    included: [tok('a', 'AAA', 'A'), tok('b', 'BBB', 'B'), tok('c', 'CCC', 'C'), tok('sol', 'So11111111111111111111111111111111111111112', 'SOL')] };
+  assert.deepEqual(trendingTokens(res).map(t => t.symbol), ['A', 'B', 'C']);
+  assert.deepEqual(trendingTokens(res, 2).map(t => t.symbol), ['A', 'B']);
+  assert.deepEqual(trendingTokens(null), []);
+});
